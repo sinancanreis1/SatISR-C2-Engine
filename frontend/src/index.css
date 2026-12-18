@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  }
+}
+
+/* Custom Tactical Dark Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(6, 11, 20, 0.7);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(51, 65, 85, 0.7);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.55);
+}
+
+/* Custom Tactical Range Sliders */
+input[type="range"].tactical-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.35), rgba(30, 41, 59, 0.9));
+  outline: none;
+}
+input[type="range"].tactical-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #22d3ee;
+  border: 2px solid #082f49;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+input[type="range"].tactical-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+/* Tactical Grid Background */
+.tactical-grid-bg {
+  background-color: #04080f;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(14, 116, 144, 0.14), transparent 55%),
+    linear-gradient(rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* Dark Leaflet Popups & Controls */
+.leaflet-container {
+  background: #050a12 !important;
+  font-family: "Inter", sans-serif !important;
+}
+.leaflet-popup-content-wrapper {
+  background: rgba(9, 15, 26, 0.95) !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(34, 211, 238, 0.35) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7) !important;
+  backdrop-filter: blur(10px);
+}
+.leaflet-popup-tip {
+  background: rgba(9, 15, 26, 0.95) !important;
+}
+.leaflet-popup-close-button {
+  color: #94a3b8 !important;
+}
+.leaflet-bar a {
+  background: rgba(10, 17, 29, 0.92) !important;
+  color: #cbd5e1 !important;
+  border-color: rgba(51, 65, 85, 0.7) !important;
+}
+.leaflet-bar a:hover {
+  background: rgba(14, 116, 144, 0.35) !important;
+  color: #22d3ee !important;
+}

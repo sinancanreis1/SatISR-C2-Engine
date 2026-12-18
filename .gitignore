@@ -21,6 +21,10 @@ data/scenes/
 data/live/
 data/uploads/
 
+# Frontend Node / Vite
+frontend/node_modules/
+frontend/dist/
+
 # IDE & OS files
 .vscode/
 .idea/

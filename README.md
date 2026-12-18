@@ -1,6 +1,7 @@
 # SatISR-GeoIntel — Gerçek Verili Uydu (Sentinel-2) & İHA ISR Hedef Tespit, Coğrafi Koordinatlama ve Değişiklik Analizi Sistemi
 
 [![C++20](https://img.shields.io/badge/Core%20Engine-C%2B%2B20-00599C?style=flat-square&logo=cplusplus)](https://isocpp.org/)
+[![React](https://img.shields.io/badge/UI-React%2019%20%2B%20TypeScript%20%2B%20Tailwind%20CSS-38BDF8?style=flat-square&logo=react)](https://react.dev/)
 [![CMake](https://img.shields.io/badge/Build-CMake%20%2B%20Ninja-064F8C?style=flat-square)](https://cmake.org/)
 [![ONNX](https://img.shields.io/badge/AI%20Inference-YOLO11n--OBB%20(DOTA)-FF6F00?style=flat-square)](https://onnxruntime.ai/)
 [![Sentinel-2](https://img.shields.io/badge/Satellite-ESA%20Sentinel--2%20L2A%20STAC-008080?style=flat-square)](https://earth-search.aws.element84.com/v1)
@@ -20,10 +21,10 @@
   * **Canlı ESA Copernicus Sentinel-2 L2A STAC API:** API anahtarı gerektirmeden Dünya üzerindeki herhangi bir koordinat için gerçek bulutsuz iki tarihli ($T_1, T_2$) Cloud-Optimized GeoTIFF (COG) pencere okuması.
   * **Gerçek DOTA v1.0 Yönelimli Hedef Tespiti (`YOLO11n-OBB` ONNX):** Uçak (`plane`), gemi (`ship`), helikopter (`helicopter`), depolama tankı (`storage-tank`), ağır/hafif araç (`large-vehicle`, `small-vehicle`), liman (`harbor`), köprü (`bridge`) tespiti + SAHI $2\times 2$ alt-karo taraması.
   * **Özel İHA / GeoTIFF Yükleme:** Kullanıcının kendi gerçek İHA fotoğrafı (`.jpg/.png`) veya GeoTIFF (`.tif/.tiff`) dosyasını yükleyip anında OBB + NATO MGRS analizi yapabilmesi.
-* **Taktik ISR Komuta Kontrol (C2) Web Konsolu (`ui/`):**
-  * Canlı uydu/topografik **Leaflet** haritası, haritadan tıklayarak AOI sorgulama ve anlık NATO MGRS imleç ekranı.
-  * Etkileşimli **$T_1 \leftrightarrow T_2$ Kaydırıcı (Swipe Comparator)**, spektral bant değiştirici (**RGB / False Color IR / NDVI / NDBI**), CVA ısı haritası ve canlı C++20 hassasiyet ayarları.
-  * Tek tıkla **QGIS / ArcGIS / NATO BMS** uyumlu **RFC 7946 GeoJSON** dışa aktarımı.
+* **Taktik ISR Komuta Kontrol (C2) Web Konsolu (`frontend/` — React 19 + TypeScript + Tailwind CSS v4 + Vite):**
+  * Karanlık cam efektli (**glassmorphism**) Palantir / Anduril estetiğinde taktik arayüz, **Lucide** ikon seti, canlı **Leaflet** uydu/topografik harita, hızlı stratejik nokta butonları ve anlık NATO MGRS imleç ekranı.
+  * Fareyle doğrudan sürüklenebilir **$T_1 \leftrightarrow T_2$ Zaman Perdesi**, spektral bant değiştirici (**RGB / False Color IR / NDVI / NDBI**), CVA ısı haritası ve açılır-kapanır canlı C++20 hassasiyet ayarları.
+  * Sürükle-bırak İHA / GeoTIFF yükleme alanı, hızlı GSD kalibrasyon butonları, tek tıkla MGRS kopyalama ve **RFC 7946 GeoJSON** dışa aktarımı.
 
 ---
 

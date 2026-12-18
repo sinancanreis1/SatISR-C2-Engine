@@ -42,11 +42,12 @@ SCENES_DIR = PROJECT_ROOT / "data" / "scenes"
 UPLOADS_DIR = PROJECT_ROOT / "data" / "uploads"
 LIVE_DIR = PROJECT_ROOT / "data" / "live"
 UI_DIR = PROJECT_ROOT / "ui"
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
 for d in (SCENES_DIR, UPLOADS_DIR, LIVE_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="SatISR-GeoIntel C2 API", version="1.0.0")
+app = FastAPI(title="SatISR-GeoIntel C2 API", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -57,7 +58,10 @@ app.add_middleware(
 detector = AerialOBBDetector(DEFAULT_MODEL_PATH)
 
 app.mount("/data", StaticFiles(directory=str(PROJECT_ROOT / "data")), name="data")
-app.mount("/static", StaticFiles(directory=str(UI_DIR)), name="static")
+if (FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
+if UI_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(UI_DIR)), name="static")
 
 
 class LiveChangeRequest(BaseModel):
@@ -108,6 +112,9 @@ def _imwrite_unicode(path: Path, img: np.ndarray) -> None:
 
 @app.get("/")
 def serve_index() -> FileResponse:
+    dist_index = FRONTEND_DIST / "index.html"
+    if dist_index.exists():
+        return FileResponse(dist_index)
     return FileResponse(UI_DIR / "index.html")
 
 

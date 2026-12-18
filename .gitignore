@@ -1,0 +1,28 @@
+# Build & CMake artifacts
+build/
+out/
+*.exe
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+
+# Python virtual environment & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Downloaded ONNX models & real satellite data cache (regenerated via backend/preload_real_data.py)
+models/*.onnx
+data/scenes/
+data/live/
+data/uploads/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

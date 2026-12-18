@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SatISR-GeoIntel // Taktik Uydu & İHA ISR Komuta Konsolu</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- TOP COMMAND BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">ISR</div>
+      <div>
+        <div class="brand-title">SatISR-GeoIntel <span class="ver">v1.0</span></div>
+        <div class="brand-sub">C++20 Füzyon Çekirdeği · ESA Sentinel-2 L2A · YOLO11-OBB (DOTA)</div>
+      </div>
+    </div>
+
+    <nav class="mode-tabs">
+      <button class="tab-btn active" data-tab="map">1. Taktik Harita & Canlı AOI</button>
+      <button class="tab-btn" data-tab="change">2. Sentinel-2 Değişiklik (T1/T2)</button>
+      <button class="tab-btn" data-tab="targets">3. EO / İHA Hedef Tespiti (OBB)</button>
+      <button class="tab-btn" data-tab="upload">4. Özel Görüntü / GeoTIFF Yükle</button>
+    </nav>
+
+    <div class="status-group">
+      <span class="pill" id="pill-cpp">C++20: --</span>
+      <span class="pill" id="pill-onnx">ONNX: --</span>
+      <div class="cursor-hud" id="cursor-hud">MGRS: -- · WGS84: --</div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- LEFT SIDEBAR: AOI PRESETS & CONTROLS -->
+    <aside class="sidebar-left">
+      <section class="panel">
+        <div class="panel-hdr">STRATEJİK AOI SAHNELERİ (GERÇEK VERİ)</div>
+        <div id="scene-list" class="scene-list">
+          <div class="empty-msg">Gerçek Sentinel-2 & Uydu sahneleri yükleniyor...</div>
+        </div>
+      </section>
+
+      <!-- LIVE STAC & AERIAL QUERY BOX -->
+      <section class="panel">
+        <div class="panel-hdr">CANLI KOORDİNAT SORGUSU (STAC / EO)</div>
+        <div class="form-grid">
+          <label>Enlem (Lat)
+            <input type="number" step="0.0001" id="live-lat" value="38.8035" />
+          </label>
+          <label>Boylam (Lon)
+            <input type="number" step="0.0001" id="live-lon" value="26.9420" />
+          </label>
+          <label>Yarıçap (km)
+            <input type="number" step="0.5" min="1" max="6" id="live-radius" value="2.2" />
+          </label>
+          <label>EO Zoom (GSD)
+            <select id="live-zoom">
+              <option value="17" selected>Z17 (~0.9m GSD)</option>
+              <option value="18">Z18 (~0.45m GSD)</option>
+              <option value="16">Z16 (~1.8m GSD)</option>
+            </select>
+          </label>
+        </div>
+        <div class="hint-text">İpucu: Haritada herhangi bir noktaya tıklayarak enlem/boylamı otomatik doldurabilirsin.</div>
+        <div class="btn-stack">
+          <button class="btn btn-primary" id="btn-live-s2">Canlı Sentinel-2 (T1/T2) Çek & Analiz Et</button>
+          <button class="btn btn-accent" id="btn-live-eo">Canlı Yüksek Çöz. EO Hedef Tespiti</button>
+        </div>
+      </section>
+
+      <!-- C++20 CHANGE ENGINE TUNING -->
+      <section class="panel">
+        <div class="panel-hdr">C++20 DEĞİŞİKLİK MOTORU PARAMETRELERİ</div>
+        <div class="slider-row">
+          <span>Z-Skoru Eşiği: <strong id="val-z">2.3</strong>σ</span>
+          <input type="range" id="param-z" min="1.2" max="4.0" step="0.1" value="2.3" />
+        </div>
+        <div class="slider-row">
+          <span>Min CVA Şiddeti: <strong id="val-cva">0.11</strong></span>
+          <input type="range" id="param-cva" min="0.05" max="0.30" step="0.01" value="0.11" />
+        </div>
+        <div class="slider-row">
+          <span>Min Hotspot Alanı: <strong id="val-area">600</strong> m²</span>
+          <input type="range" id="param-area" min="200" max="5000" step="200" value="600" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="param-norm" checked />
+          Radyometrik Normalizasyon (T2 → T1)
+        </label>
+        <button class="btn btn-secondary full" id="btn-reanalyze">C++20 Yeniden Hesapla</button>
+      </section>
+    </aside>
+
+    <!-- CENTER VIEWPORT -->
+    <main class="center-stage">
+      <!-- TAB 1: INTERACTIVE LEAFLET MAP -->
+      <div class="tab-view active" id="view-map">
+        <div id="leaflet-map"></div>
+        <div class="map-floating-bar">
+          <span id="map-aoi-label">Harita hazır · Gerçek uydu katmanı aktif</span>
+          <div class="map-layer-pills">
+            <button class="mini-btn active" id="btn-map-sat">Uydu</button>
+            <button class="mini-btn" id="btn-map-topo">Topografik</button>
+            <button class="mini-btn active" id="btn-map-overlay">Hotspot & Hedef Katmanı</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: SENTINEL-2 T1 vs T2 SWIPE COMPARATOR -->
+      <div class="tab-view" id="view-change">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <span class="tb-label">Spektral Bant:</span>
+            <button class="mini-btn active" data-band="rgb">True Color (RGB)</button>
+            <button class="mini-btn" data-band="fcir">False Color IR (NIR-R-G)</button>
+            <button class="mini-btn" data-band="ndvi">NDVI (Bitki/Kamuflaj)</button>
+            <button class="mini-btn" data-band="ndbi">NDBI (Yapı/Metal)</button>
+          </div>
+          <div class="toolbar-group">
+            <label class="checkbox-inline"><input type="checkbox" id="chk-heatmap" checked /> CVA Isı Haritası</label>
+            <label class="checkbox-inline"><input type="checkbox" id="chk-boxes" checked /> Hotspot Kutuları</label>
+            <span class="tb-label">T1 ↔ T2 Kaydırıcı:</span>
+            <input type="range" id="swipe-slider" min="0" max="100" value="50" />
+          </div>
+        </div>
+
+        <div class="comparator-wrap">
+          <div class="comparator-stage" id="comparator-stage">
+            <img id="img-t2" alt="Sentinel-2 T2" />
+            <div class="clip-t1" id="clip-t1">
+              <img id="img-t1" alt="Sentinel-2 T1" />
+            </div>
+            <img id="img-heatmap" class="overlay-img" alt="CVA Heatmap" />
+            <canvas id="canvas-hotspots" class="overlay-canvas"></canvas>
+            <div class="swipe-divider" id="swipe-divider"></div>
+            <div class="epoch-tag left" id="tag-t1">T1: --</div>
+            <div class="epoch-tag right" id="tag-t2">T2: --</div>
+          </div>
+        </div>
+
+        <div class="scene-meta-bar" id="s2-meta-bar">
+          <span>Sentinel-2 L2A Meta Verisi yükleniyor...</span>
+        </div>
+      </div>
+
+      <!-- TAB 3: HIGH-RES EO / UAV OBB TARGET DETECTION -->
+      <div class="tab-view" id="view-targets">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <span class="tb-label">Domain Filtresi:</span>
+            <button class="mini-btn active" data-domain="ALL">TÜMÜ</button>
+            <button class="mini-btn" data-domain="AIR">HAVA</button>
+            <button class="mini-btn" data-domain="MARITIME">DENİZ</button>
+            <button class="mini-btn" data-domain="GROUND">KARA</button>
+            <button class="mini-btn" data-domain="INFRASTRUCTURE">ALTYAPI</button>
+          </div>
+          <div class="toolbar-group">
+            <span class="tb-label">Min Güven: <strong id="val-conf-filter">0.22</strong></span>
+            <input type="range" id="filter-conf" min="0.15" max="0.85" step="0.02" value="0.22" />
+            <label class="checkbox-inline"><input type="checkbox" id="chk-labels" checked /> OBB Etiketleri</label>
+          </div>
+        </div>
+
+        <div class="obb-stage-wrap">
+          <div class="obb-stage" id="obb-stage">
+            <img id="img-aerial" alt="High-Res Satellite Imagery" />
+            <canvas id="canvas-obb" class="overlay-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="scene-meta-bar" id="eo-meta-bar">
+          <span>Sub-metre EO hedef verisi yükleniyor...</span>
+        </div>
+      </div>
+
+      <!-- TAB 4: USER UPLOAD (REAL UAV PHOTO OR GEOTIFF) -->
+      <div class="tab-view" id="view-upload">
+        <div class="upload-layout">
+          <div class="upload-card">
+            <h3>Gerçek İHA / Uydu Görüntüsü veya GeoTIFF Analizi</h3>
+            <p>Kendi gerçek İHA fotoğrafını (`.jpg`, `.png`) veya coğrafi referanslı `.tif`/`.tiff` (GeoTIFF) dosyanı yükle. YOLO11n-OBB (DOTA) + C++20 Skew-IoU Rotated NMS &amp; NATO MGRS motoru anında hedefleri tespit eder.</p>
+            <div class="upload-controls">
+              <input type="file" id="upload-file" accept=".png,.jpg,.jpeg,.tif,.tiff,.webp" />
+              <div class="form-grid">
+                <label>Referans Enlem (GeoTIFF değilse)
+                  <input type="number" step="0.0001" id="up-lat" value="38.8035" />
+                </label>
+                <label>Referans Boylam
+                  <input type="number" step="0.0001" id="up-lon" value="26.9420" />
+                </label>
+                <label>Tahmini GSD (m/piksel)
+                  <input type="number" step="0.1" min="0.05" max="20" id="up-gsd" value="0.4" />
+                </label>
+                <label>Güven Eşiği
+                  <input type="number" step="0.05" min="0.10" max="0.90" id="up-conf" value="0.22" />
+                </label>
+              </div>
+              <button class="btn btn-primary" id="btn-run-upload">YOLO11-OBB + C++20 Analizini Çalıştır</button>
+            </div>
+          </div>
+
+          <div class="obb-stage-wrap upload-preview-wrap">
+            <div class="obb-stage" id="upload-stage">
+              <img id="img-upload" alt="Uploaded ISR Preview" />
+              <canvas id="canvas-upload-obb" class="overlay-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOADING OVERLAY -->
+      <div class="loading-overlay hidden" id="loading-overlay">
+        <div class="spinner"></div>
+        <div id="loading-text">Gerçek uydu verisi indiriliyor ve C++20 motoru çalışıyor...</div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: INTREP TELEMETRY & DETECTIONS -->
+    <aside class="sidebar-right">
+      <section class="panel">
+        <div class="panel-hdr">MOTOR TELEMETRİSİ & ÖZET</div>
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">C++20 Süresi</span><strong id="kpi-cpp-ms">-- ms</strong></div>
+          <div class="kpi"><span class="kpi-lbl">ONNX Süresi</span><strong id="kpi-onnx-ms">-- ms</strong></div>
+          <div class="kpi"><span class="kpi-lbl">Değişen Alan</span><strong id="kpi-area">-- m²</strong></div>
+          <div class="kpi"><span class="kpi-lbl">Tespit Edilen</span><strong id="kpi-count">--</strong></div>
+        </div>
+        <div class="export-row">
+          <button class="btn btn-secondary" id="btn-export-change">Değişiklik GeoJSON</button>
+          <button class="btn btn-secondary" id="btn-export-targets">Hedef GeoJSON</button>
+        </div>
+      </section>
+
+      <section class="panel grow">
+        <div class="panel-hdr" id="intel-list-hdr">İSTİHBARAT RAPORU (INTREP)</div>
+        <div class="intel-tabs">
+          <button class="mini-btn active" id="btn-intel-hotspots">Değişiklik Hotspotları</button>
+          <button class="mini-btn" id="btn-intel-targets">OBB Hedefler</button>
+        </div>
+        <div id="intel-list" class="intel-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

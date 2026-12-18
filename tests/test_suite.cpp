@@ -4,6 +4,8 @@
 #include "satisr/report/intrep.hpp"
 
 #include <cmath>
+#include <cstring>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -178,6 +180,54 @@ void test_vv008() {
     std::cout << "[PASS] VV-008: INTREP JSON & RFC 7946 GeoJSON export verified\n";
 }
 
+void test_vv009() {
+    // Security V&V: crafted oversized s2bin header must be rejected safely without OOM allocation
+    const std::string bad_path = "vv009_malformed.s2bin";
+    {
+        std::ofstream ofs(bad_path, std::ios::binary);
+        const char magic[4] = {'S', '2', 'R', 'N'};
+        const uint32_t ver = 1;
+        const uint32_t huge_w = 500000;
+        const uint32_t huge_h = 500000;
+        const uint32_t bands = 5;
+        const int32_t epsg = 32635;
+        const double zeros[7] = {0, 10, 0, 0, 0, -10, 10};
+        ofs.write(magic, 4);
+        ofs.write(reinterpret_cast<const char*>(&ver), 4);
+        ofs.write(reinterpret_cast<const char*>(&huge_w), 4);
+        ofs.write(reinterpret_cast<const char*>(&huge_h), 4);
+        ofs.write(reinterpret_cast<const char*>(&bands), 4);
+        ofs.write(reinterpret_cast<const char*>(&epsg), 4);
+        ofs.write(reinterpret_cast<const char*>(zeros), sizeof(zeros));
+    }
+    satisr::MultispectralRaster r{};
+    std::string err;
+    const bool ok = satisr::analysis::load_s2bin(bad_path, r, err);
+    std::remove(bad_path.c_str());
+    check(!ok, "Oversized s2bin header MUST be rejected");
+    check(r.data.empty(), "Rejected s2bin must not allocate raster buffer");
+    std::cout << "[PASS] VV-009: Security CWE-190/789 oversized s2bin rejected cleanly (" << err << ")\n";
+}
+
+void test_vv010() {
+    // Security V&V: malformed JSON inputs must terminate immediately (no infinite loop DoS)
+    const std::vector<std::string> bad_payloads = {
+        "{ \"geo_transform\": { bad_unquoted_key: 1 } }",
+        "{ \"detections\": [ { \"cx\": \"not_a_number\" } ] }",
+        "{ \"detections\": [ { broken",
+        "{ \"width\": 100"
+    };
+    for (const auto& payload : bad_payloads) {
+        satisr::GeoTransform gt{};
+        uint32_t w = 0, h = 0;
+        std::vector<satisr::RawOBBDetection> dets;
+        std::string err;
+        const bool ok = satisr::report::parse_raw_detections_json(payload, gt, w, h, dets, err);
+        check(!ok, "Malformed JSON should fail cleanly: " + payload);
+    }
+    std::cout << "[PASS] VV-010: Security CWE-835 malformed JSON rejected without infinite loop\n";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -194,6 +244,8 @@ int main(int argc, char** argv) {
     if (target == "all" || target == "vv006") test_vv006();
     if (target == "all" || target == "vv007") test_vv007();
     if (target == "all" || target == "vv008") test_vv008();
+    if (target == "all" || target == "vv009") test_vv009();
+    if (target == "all" || target == "vv010") test_vv010();
 
     if (g_failures > 0) {
         std::cerr << "V&V FAILED with " << g_failures << " failure(s).\n";

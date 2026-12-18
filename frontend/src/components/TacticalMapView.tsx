@@ -27,6 +27,15 @@ const SEV_COLORS: Record<string, string> = {
   MODERATE: '#22d3ee',
 };
 
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function quickCoordText(lat: number, lon: number) {
   const zone = Math.floor((lon + 180) / 6) + 1;
   const bands = 'CDEFGHJKLMNPQRSTUVWX';
@@ -91,8 +100,8 @@ export function TacticalMapView({
           .bindPopup(
             `<div style="font-size:12px;line-height:1.5">
               <div style="font-weight:700;color:#22d3ee;margin-bottom:3px">Seçilen AOI Noktası</div>
-              <div><b>NATO MGRS:</b> <code style="color:#67e8f9">${g.mgrs}</code></div>
-              <div><b>UTM:</b> ${g.utm.zone}${g.utm.band} E:${g.utm.easting} N:${g.utm.northing}</div>
+              <div><b>NATO MGRS:</b> <code style="color:#67e8f9">${escapeHtml(g.mgrs)}</code></div>
+              <div><b>UTM:</b> ${escapeHtml(g.utm.zone)}${escapeHtml(g.utm.band)} E:${escapeHtml(g.utm.easting)} N:${escapeHtml(g.utm.northing)}</div>
               <div style="color:#94a3b8;font-size:11px;margin-top:3px">Sol panelden canlı Sentinel-2 veya EO analizi başlatabilirsin.</div>
             </div>`
           )
@@ -163,11 +172,11 @@ export function TacticalMapView({
           })
             .bindPopup(
               `<div style="font-size:12px;line-height:1.5">
-                <div style="font-weight:700;color:${col}">Değişiklik #${h.id} (${h.severity})</div>
-                <div><b>Kategori:</b> ${h.category.replaceAll('_', ' ')}</div>
-                <div><b>NATO MGRS:</b> <code style="color:#67e8f9">${h.mgrs}</code></div>
-                <div><b>Alan:</b> ${Math.round(h.area_m2).toLocaleString('tr-TR')} m²</div>
-                <div style="color:#cbd5e1;font-family:monospace;font-size:11px">ΔNDVI: ${h.delta_ndvi.toFixed(2)} · ΔNDBI: ${h.delta_ndbi.toFixed(2)}</div>
+                <div style="font-weight:700;color:${col}">Değişiklik #${escapeHtml(h.id)} (${escapeHtml(h.severity)})</div>
+                <div><b>Kategori:</b> ${escapeHtml(h.category.replaceAll('_', ' '))}</div>
+                <div><b>NATO MGRS:</b> <code style="color:#67e8f9">${escapeHtml(h.mgrs)}</code></div>
+                <div><b>Alan:</b> ${escapeHtml(Math.round(h.area_m2).toLocaleString('tr-TR'))} m²</div>
+                <div style="color:#cbd5e1;font-family:monospace;font-size:11px">ΔNDVI: ${escapeHtml(h.delta_ndvi.toFixed(2))} · ΔNDBI: ${escapeHtml(h.delta_ndbi.toFixed(2))}</div>
               </div>`
             )
             .addTo(grp);
@@ -188,11 +197,11 @@ export function TacticalMapView({
         })
           .bindPopup(
             `<div style="font-size:12px;line-height:1.5">
-              <div style="font-weight:700;color:${col}">Hedef #${t.id}: ${t.class_name.toUpperCase()}</div>
-              <div><b>Domain:</b> ${t.tactical_domain} · <b>Güven:</b> ${(t.confidence * 100).toFixed(1)}%</div>
-              <div><b>Boyut:</b> ${t.length_m.toFixed(1)}m × ${t.width_m.toFixed(1)}m · <b>Baş:</b> ${t.heading_deg.toFixed(0)}°</div>
-              <div><b>NATO MGRS:</b> <code style="color:#67e8f9">${t.mgrs}</code></div>
-              <div style="color:#94a3b8;font-family:monospace;font-size:10.5px">${t.mil_symbol}</div>
+              <div style="font-weight:700;color:${col}">Hedef #${escapeHtml(t.id)}: ${escapeHtml(t.class_name.toUpperCase())}</div>
+              <div><b>Domain:</b> ${escapeHtml(t.tactical_domain)} · <b>Güven:</b> ${escapeHtml((t.confidence * 100).toFixed(1))}%</div>
+              <div><b>Boyut:</b> ${escapeHtml(t.length_m.toFixed(1))}m × ${escapeHtml(t.width_m.toFixed(1))}m · <b>Baş:</b> ${escapeHtml(t.heading_deg.toFixed(0))}°</div>
+              <div><b>NATO MGRS:</b> <code style="color:#67e8f9">${escapeHtml(t.mgrs)}</code></div>
+              <div style="color:#94a3b8;font-family:monospace;font-size:10.5px">${escapeHtml(t.mil_symbol)}</div>
             </div>`
           )
           .addTo(grp);

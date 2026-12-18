@@ -31,6 +31,15 @@ const SEV_COLORS = {
   MODERATE: "#22d3ee",
 };
 
+function escapeHtml(v) {
+  return String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 // Lightweight client-side WGS84 -> MGRS for smooth 60fps cursor HUD
 function approxMgrsString(lat, lon) {
   const zone = Math.floor((lon + 180) / 6) + 1;
@@ -103,7 +112,7 @@ function initMap() {
         const g = await r.json();
         document.getElementById("cursor-hud").textContent = `MGRS: ${g.mgrs}`;
         state.layers.pickMarker.bindPopup(
-          `<b>Seçilen AOI Merkezi</b><br>NATO MGRS: <code>${g.mgrs}</code><br>UTM: ${g.utm.zone}${g.utm.band} E:${g.utm.easting} N:${g.utm.northing}`
+          `<b>Seçilen AOI Merkezi</b><br>NATO MGRS: <code>${escapeHtml(g.mgrs)}</code><br>UTM: ${escapeHtml(g.utm.zone)}${escapeHtml(g.utm.band)} E:${escapeHtml(g.utm.easting)} N:${escapeHtml(g.utm.northing)}`
         ).openPopup();
       }
     } catch (_) {}
@@ -335,10 +344,10 @@ function updateMapOverlays() {
         const col = SEV_COLORS[h.severity] || "#22d3ee";
         L.rectangle([h.bbox_geo.sw, h.bbox_geo.ne], { color: col, weight: 1.5, fillOpacity: 0.16 })
           .bindPopup(
-            `<b>Değişiklik #${h.id} (${h.severity})</b><br>` +
-            `Kategori: ${h.category}<br>` +
-            `NATO MGRS: <code>${h.mgrs}</code><br>` +
-            `Alan: ${Math.round(h.area_m2).toLocaleString()} m² · ΔNDVI: ${h.delta_ndvi.toFixed(2)} · ΔNDBI: ${h.delta_ndbi.toFixed(2)}`
+            `<b>Değişiklik #${escapeHtml(h.id)} (${escapeHtml(h.severity)})</b><br>` +
+            `Kategori: ${escapeHtml(h.category)}<br>` +
+            `NATO MGRS: <code>${escapeHtml(h.mgrs)}</code><br>` +
+            `Alan: ${escapeHtml(Math.round(h.area_m2).toLocaleString())} m² · ΔNDVI: ${escapeHtml(h.delta_ndvi.toFixed(2))} · ΔNDBI: ${escapeHtml(h.delta_ndbi.toFixed(2))}`
           )
           .addTo(state.layers.overlayGroup);
       }
@@ -354,12 +363,12 @@ function updateMapOverlays() {
         radius: 5, color: col, fillColor: col, fillOpacity: 0.85, weight: 1.5,
       })
         .bindPopup(
-          `<b>Hedef #${t.id}: ${t.class_name.toUpperCase()}</b><br>` +
-          `Domain: ${t.tactical_domain} · Öncelik: ${t.priority}<br>` +
-          `Güven: ${(t.confidence * 100).toFixed(1)}% · Boyut: ${t.length_m.toFixed(1)}m × ${t.width_m.toFixed(1)}m<br>` +
-          `Baş Açısı: ${t.heading_deg.toFixed(1)}°<br>` +
-          `NATO MGRS: <code>${t.mgrs}</code><br>` +
-          `MIL-STD-2525: <code>${t.mil_symbol}</code>`
+          `<b>Hedef #${escapeHtml(t.id)}: ${escapeHtml(t.class_name.toUpperCase())}</b><br>` +
+          `Domain: ${escapeHtml(t.tactical_domain)} · Öncelik: ${escapeHtml(t.priority)}<br>` +
+          `Güven: ${escapeHtml((t.confidence * 100).toFixed(1))}% · Boyut: ${escapeHtml(t.length_m.toFixed(1))}m × ${escapeHtml(t.width_m.toFixed(1))}m<br>` +
+          `Baş Açısı: ${escapeHtml(t.heading_deg.toFixed(1))}°<br>` +
+          `NATO MGRS: <code>${escapeHtml(t.mgrs)}</code><br>` +
+          `MIL-STD-2525: <code>${escapeHtml(t.mil_symbol)}</code>`
         )
         .addTo(state.layers.overlayGroup);
     }

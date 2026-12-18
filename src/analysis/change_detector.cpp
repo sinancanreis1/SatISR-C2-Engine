@@ -112,17 +112,38 @@ std::string classify_change(double d_ndvi, double d_ndbi, double d_ndwi, double 
 } // namespace
 
 bool load_s2bin(const std::string& path, MultispectralRaster& out_raster, std::string& err) {
+    constexpr uint32_t MAX_DIM = 16384;
+    constexpr uint32_t MIN_BANDS = 4;
+    constexpr uint32_t MAX_BANDS = 12;
+    constexpr uint64_t MAX_TOTAL_SAMPLES = 64ULL * 1024ULL * 1024ULL * 5ULL;
+
     std::ifstream ifs(path, std::ios::binary);
     if (!ifs) {
-        err = "Failed to open s2bin file: " + path;
+        err = "Failed to open s2bin file";
         return false;
     }
     S2BinHeader hdr{};
     ifs.read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
     if (!ifs || std::memcmp(hdr.magic, "S2RN", 4) != 0 || hdr.version != 1) {
-        err = "Invalid s2bin header in: " + path;
+        err = "Invalid s2bin header";
         return false;
     }
+    if (hdr.width == 0 || hdr.height == 0 || hdr.width > MAX_DIM || hdr.height > MAX_DIM ||
+        hdr.bands < MIN_BANDS || hdr.bands > MAX_BANDS) {
+        err = "s2bin dimensions or band count out of safe bounds";
+        return false;
+    }
+    const uint64_t total_u64 = static_cast<uint64_t>(hdr.width) * hdr.height * hdr.bands;
+    if (total_u64 > MAX_TOTAL_SAMPLES) {
+        err = "s2bin payload exceeds maximum safe sample limit";
+        return false;
+    }
+    if (!std::isfinite(hdr.origin_x) || !std::isfinite(hdr.origin_y) ||
+        !std::isfinite(hdr.px_w) || !std::isfinite(hdr.px_h) || !std::isfinite(hdr.gsd_m)) {
+        err = "Non-finite geotransform in s2bin header";
+        return false;
+    }
+
     out_raster.width = hdr.width;
     out_raster.height = hdr.height;
     out_raster.bands = hdr.bands;
@@ -135,12 +156,17 @@ bool load_s2bin(const std::string& path, MultispectralRaster& out_raster, std::s
     out_raster.geo.px_h = hdr.px_h;
     out_raster.geo.gsd_m = hdr.gsd_m;
 
-    const size_t total = static_cast<size_t>(hdr.width) * hdr.height * hdr.bands;
+    const size_t total = static_cast<size_t>(total_u64);
     out_raster.data.resize(total);
     ifs.read(reinterpret_cast<char*>(out_raster.data.data()), static_cast<std::streamsize>(total * sizeof(float)));
     if (!ifs) {
-        err = "Truncated s2bin payload in: " + path;
+        out_raster.data.clear();
+        err = "Truncated s2bin payload";
         return false;
+    }
+    // Sanitize any non-finite pixel reflectance values
+    for (float& v : out_raster.data) {
+        if (!std::isfinite(v)) v = 0.0f;
     }
     return true;
 }
@@ -205,7 +231,10 @@ ChangeAnalysisResult run_change_detection(
     const uint32_t w = std::min(t1.width, t2.width);
     const uint32_t h = std::min(t1.height, t2.height);
     const uint32_t nb = std::min<uint32_t>(5, std::min(t1.bands, t2.bands));
-    if (w == 0 || h == 0 || nb < 4) return res;
+    if (w == 0 || h == 0 || nb < 4 || w > 16384 || h > 16384) return res;
+    const size_t req_t1 = static_cast<size_t>(t1.width) * t1.height * t1.bands;
+    const size_t req_t2 = static_cast<size_t>(t2.width) * t2.height * t2.bands;
+    if (t1.data.size() < req_t1 || t2.data.size() < req_t2) return res;
 
     res.width = w;
     res.height = h;

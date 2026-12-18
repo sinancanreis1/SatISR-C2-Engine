@@ -35,3 +35,5 @@ add_test(NAME VV_005_ChangeDetection_CCL_Pipeline COMMAND sat_isr_tests --test v
 add_test(NAME VV_006_OBB_SkewIoU_RotatedNMS COMMAND sat_isr_tests --test vv006)
 add_test(NAME VV_007_Temporal_Target_Correlator COMMAND sat_isr_tests --test vv007)
 add_test(NAME VV_008_INTREP_GeoJSON_Export COMMAND sat_isr_tests --test vv008)
+add_test(NAME VV_009_Security_CorruptS2Bin_Bounds COMMAND sat_isr_tests --test vv009)
+add_test(NAME VV_010_Security_MalformedJSON_NoHang COMMAND sat_isr_tests --test vv010)

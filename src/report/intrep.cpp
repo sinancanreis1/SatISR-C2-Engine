@@ -110,12 +110,13 @@ bool parse_raw_detections_json(
     std::vector<RawOBBDetection>& out_dets,
     std::string& err) {
 
+    constexpr size_t MAX_DETECTIONS = 50000;
     JsonCursor cur{json_text, 0};
     if (!cur.consume('{')) { err = "Expected top-level JSON object"; return false; }
 
     while (cur.pos < json_text.size()) {
         cur.skip_ws();
-        if (cur.consume('}')) break;
+        if (cur.consume('}')) return true;
         std::string key;
         if (!cur.parse_string(key) || !cur.consume(':')) {
             err = "Malformed JSON key at pos " + std::to_string(cur.pos);
@@ -123,19 +124,25 @@ bool parse_raw_detections_json(
         }
 
         if (key == "width") {
-            double v = 0; cur.parse_number(v); out_width = static_cast<uint32_t>(v);
+            double v = 0;
+            if (!cur.parse_number(v) || v < 0 || v > 65536) { err = "Invalid width"; return false; }
+            out_width = static_cast<uint32_t>(v);
         } else if (key == "height") {
-            double v = 0; cur.parse_number(v); out_height = static_cast<uint32_t>(v);
+            double v = 0;
+            if (!cur.parse_number(v) || v < 0 || v > 65536) { err = "Invalid height"; return false; }
+            out_height = static_cast<uint32_t>(v);
         } else if (key == "geo_transform") {
             if (!cur.consume('{')) { err = "Expected geo_transform object"; return false; }
+            bool closed = false;
             while (cur.pos < json_text.size()) {
                 cur.skip_ws();
-                if (cur.consume('}')) break;
+                if (cur.consume('}')) { closed = true; break; }
                 std::string gk;
-                cur.parse_string(gk);
-                cur.consume(':');
                 double gv = 0;
-                cur.parse_number(gv);
+                if (!cur.parse_string(gk) || !cur.consume(':') || !cur.parse_number(gv)) {
+                    err = "Malformed geo_transform entry at pos " + std::to_string(cur.pos);
+                    return false;
+                }
                 if (gk == "epsg") out_gt.epsg = static_cast<int>(gv);
                 else if (gk == "origin_x") out_gt.origin_x = gv;
                 else if (gk == "px_w") out_gt.px_w = gv;
@@ -146,24 +153,39 @@ bool parse_raw_detections_json(
                 else if (gk == "gsd_m") out_gt.gsd_m = gv;
                 cur.consume(',');
             }
+            if (!closed) { err = "Unterminated geo_transform object"; return false; }
         } else if (key == "detections") {
             if (!cur.consume('[')) { err = "Expected detections array"; return false; }
+            bool arr_closed = false;
             while (cur.pos < json_text.size()) {
                 cur.skip_ws();
-                if (cur.consume(']')) break;
+                if (cur.consume(']')) { arr_closed = true; break; }
+                if (out_dets.size() >= MAX_DETECTIONS) {
+                    err = "Detections count exceeds safe limit";
+                    return false;
+                }
                 if (!cur.consume('{')) { err = "Expected detection object"; return false; }
                 RawOBBDetection det{};
+                bool obj_closed = false;
                 while (cur.pos < json_text.size()) {
                     cur.skip_ws();
-                    if (cur.consume('}')) break;
+                    if (cur.consume('}')) { obj_closed = true; break; }
                     std::string dk;
-                    cur.parse_string(dk);
-                    cur.consume(':');
+                    if (!cur.parse_string(dk) || !cur.consume(':')) {
+                        err = "Malformed detection key at pos " + std::to_string(cur.pos);
+                        return false;
+                    }
                     if (dk == "class_name") {
-                        cur.parse_string(det.class_name);
+                        if (!cur.parse_string(det.class_name)) {
+                            err = "Malformed class_name string";
+                            return false;
+                        }
                     } else {
                         double dv = 0;
-                        cur.parse_number(dv);
+                        if (!cur.parse_number(dv)) {
+                            err = "Malformed detection number for key: " + dk;
+                            return false;
+                        }
                         if (dk == "cx") det.cx = dv;
                         else if (dk == "cy") det.cy = dv;
                         else if (dk == "w") det.w = dv;
@@ -174,15 +196,20 @@ bool parse_raw_detections_json(
                     }
                     cur.consume(',');
                 }
+                if (!obj_closed) { err = "Unterminated detection object"; return false; }
                 out_dets.push_back(std::move(det));
                 cur.consume(',');
             }
+            if (!arr_closed) { err = "Unterminated detections array"; return false; }
         } else {
+            const size_t before = cur.pos;
             cur.skip_value();
+            if (cur.pos == before) { err = "Malformed JSON value at pos " + std::to_string(cur.pos); return false; }
         }
         cur.consume(',');
     }
-    return true;
+    err = "Unterminated top-level JSON object";
+    return false;
 }
 
 std::string change_hotspots_to_geojson(const ChangeAnalysisResult& res) {

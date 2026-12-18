@@ -179,7 +179,12 @@ def search_sentinel2_scenes(
         props = feat.get("properties", {})
         assets = feat.get("assets", {})
         req = ["blue", "green", "red", "nir", "swir16"]
-        if not all(k in assets and "href" in assets[k] for k in req):
+        if not all(
+            k in assets
+            and isinstance(assets[k].get("href"), str)
+            and assets[k]["href"].startswith("https://")
+            for k in req
+        ):
             continue
         cov = _bbox_overlap_ratio(bbox_wgs84, feat.get("bbox"))
         scenes.append(

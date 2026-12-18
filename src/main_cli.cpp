@@ -51,8 +51,15 @@ int main(int argc, char** argv) {
 
     const std::string mode = argv[1];
 
+    try {
     if (mode == "--geodesy" && argc >= 4) {
-        const satisr::LatLon ll{std::stod(argv[2]), std::stod(argv[3])};
+        const double lat = std::stod(argv[2]);
+        const double lon = std::stod(argv[3]);
+        if (!std::isfinite(lat) || !std::isfinite(lon) || lat < -80.0 || lat > 84.0 || lon < -180.0 || lon > 180.0) {
+            std::cerr << "{\"error\":\"Coordinates out of valid UTM/MGRS bounds\"}\n";
+            return 4;
+        }
+        const satisr::LatLon ll{lat, lon};
         const auto utm = satisr::geo::latlon_to_utm(ll);
         const auto mgrs = satisr::geo::utm_to_mgrs(utm, 5);
         std::cout << satisr::report::geodesy_to_json(ll, utm, mgrs) << "\n";
@@ -149,6 +156,11 @@ int main(int argc, char** argv) {
                   << "  Hotspots found  : " << res.hotspots.size() << "\n"
                   << "  Changed area    : " << res.changed_area_m2 << " m2\n";
         return 0;
+    }
+
+    } catch (const std::exception& ex) {
+        std::cerr << "{\"error\":\"" << satisr::report::json_escape(ex.what()) << "\"}\n";
+        return 5;
     }
 
     print_usage();

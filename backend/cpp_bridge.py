@@ -126,7 +126,7 @@ def run_change_analysis(
     if not radiometric_norm:
         cmd.append("--no-norm")
 
-    proc = subprocess.run(cmd, cwd=str(PROJECT_ROOT), capture_output=True, text=True, check=False)
+    proc = subprocess.run(cmd, cwd=str(PROJECT_ROOT), capture_output=True, text=True, check=False, timeout=30)
     if proc.returncode != 0:
         raise RuntimeError(f"C++20 change engine failed ({proc.returncode}): {proc.stderr or proc.stdout}")
 
@@ -186,7 +186,7 @@ def run_target_fusion(
             "--iou", f"{iou_threshold:.3f}",
             "--conf", f"{conf_threshold:.3f}",
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=30)
         if proc.returncode != 0:
             raise RuntimeError(f"C++20 target fusion failed ({proc.returncode}): {proc.stderr or proc.stdout}")
         return json.loads(proc.stdout)
@@ -201,5 +201,6 @@ def run_geodesy(lat: float, lon: float) -> dict[str, Any]:
         capture_output=True,
         text=True,
         check=True,
+        timeout=15,
     )
     return json.loads(proc.stdout)

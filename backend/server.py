@@ -35,7 +35,11 @@ from backend.cpp_bridge import (
     run_target_fusion,
 )
 from backend.detector_onnx import AerialOBBDetector, DEFAULT_MODEL_PATH
-from backend.sentinel_fetcher import download_sentinel2_aoi, search_sentinel2_scenes
+from backend.sentinel_fetcher import (
+    download_sentinel2_aoi,
+    pick_best_scene_pair,
+    search_sentinel2_scenes,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCENES_DIR = PROJECT_ROOT / "data" / "scenes"
@@ -228,8 +232,7 @@ def live_sentinel2_change(req: LiveChangeRequest) -> dict[str, Any]:
             detail=f"Cloud-free Sentinel-2 pair not found (T1={len(s1_list)}, T2={len(s2_list)}). Increase max_cloud or date window.",
         )
 
-    scene_t1 = sorted(s1_list, key=lambda s: s["cloud_cover"])[0]
-    scene_t2 = sorted(s2_list, key=lambda s: s["cloud_cover"])[0]
+    scene_t1, scene_t2 = pick_best_scene_pair(s1_list, s2_list)
 
     run_id = f"live_s2_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     run_dir = LIVE_DIR / run_id

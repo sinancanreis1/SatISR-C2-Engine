@@ -173,8 +173,8 @@ export function SentinelCompareView({
           onMouseMove={(e) => dragging && updateSwipeFromClientX(e.clientX)}
           onMouseUp={() => setDragging(false)}
           onMouseLeave={() => setDragging(false)}
-          className="relative inline-block rounded-xl overflow-hidden border border-slate-700/80 shadow-[0_20px_60px_rgba(0,0,0,0.75)] select-none cursor-ew-resize"
-          style={{ maxHeight: 'calc(100vh - 210px)' }}
+          className="relative inline-flex items-center justify-center rounded-xl overflow-hidden border border-slate-700/80 shadow-[0_20px_60px_rgba(0,0,0,0.75)] select-none cursor-ew-resize"
+          style={{ height: 'calc(100vh - 220px)', maxWidth: '100%' }}
         >
           <img
             ref={imgT2Ref}
@@ -182,8 +182,7 @@ export function SentinelCompareView({
             alt="Sentinel-2 T2"
             onLoad={drawBoxes}
             draggable={false}
-            className="block max-w-full w-auto h-auto"
-            style={{ maxHeight: 'calc(100vh - 212px)' }}
+            className="block h-full w-auto max-w-full object-contain"
           />
 
           {/* T1 Clipped Overlay */}

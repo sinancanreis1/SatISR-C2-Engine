@@ -79,12 +79,68 @@ def _imwrite_unicode(path: Path, img: np.ndarray) -> None:
     path.write_bytes(buf.tobytes())
 
 
+def _bbox_overlap_ratio(aoi_bbox: list[float], scene_bbox: list[float] | None) -> float:
+    if not scene_bbox or len(scene_bbox) < 4:
+        return 1.0
+    ix1 = max(aoi_bbox[0], scene_bbox[0])
+    iy1 = max(aoi_bbox[1], scene_bbox[1])
+    ix2 = min(aoi_bbox[2], scene_bbox[2])
+    iy2 = min(aoi_bbox[3], scene_bbox[3])
+    if ix2 <= ix1 or iy2 <= iy1:
+        return 0.0
+    aoi_area = max(1e-12, (aoi_bbox[2] - aoi_bbox[0]) * (aoi_bbox[3] - aoi_bbox[1]))
+    return min(1.0, ((ix2 - ix1) * (iy2 - iy1)) / aoi_area)
+
+
+def pick_best_scene_pair(
+    s1_list: list[dict[str, Any]],
+    s2_list: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    Choose the highest-coverage, lowest-cloud T1 & T2 pair, strongly preferring
+    full AOI footprint coverage (>=95%) and matching MGRS tile so UTM zone boundaries
+    never clip the AOI into a narrow strip.
+    """
+    full1 = [s for s in s1_list if s.get("aoi_coverage", 1.0) >= 0.95] or s1_list
+    full2 = [s for s in s2_list if s.get("aoi_coverage", 1.0) >= 0.95] or s2_list
+
+    # Prefer matching MGRS tiles between T1 and T2
+    tiles1 = {s["mgrs_tile"] for s in full1 if s.get("mgrs_tile")}
+    tiles2 = {s["mgrs_tile"] for s in full2 if s.get("mgrs_tile")}
+    common_tiles = tiles1 & tiles2
+
+    if common_tiles:
+        best_pair: tuple[dict[str, Any], dict[str, Any]] | None = None
+        best_score = float("inf")
+        for tile in common_tiles:
+            c1 = sorted(
+                [s for s in full1 if s["mgrs_tile"] == tile],
+                key=lambda s: (-s.get("aoi_coverage", 1.0), s["cloud_cover"]),
+            )[0]
+            c2 = sorted(
+                [s for s in full2 if s["mgrs_tile"] == tile],
+                key=lambda s: (-s.get("aoi_coverage", 1.0), s["cloud_cover"]),
+            )[0]
+            score = (c1["cloud_cover"] + c2["cloud_cover"]) - 200.0 * (
+                c1.get("aoi_coverage", 1.0) + c2.get("aoi_coverage", 1.0)
+            )
+            if score < best_score:
+                best_score = score
+                best_pair = (c1, c2)
+        if best_pair is not None:
+            return best_pair
+
+    b1 = sorted(full1, key=lambda s: (-s.get("aoi_coverage", 1.0), s["cloud_cover"]))[0]
+    b2 = sorted(full2, key=lambda s: (-s.get("aoi_coverage", 1.0), s["cloud_cover"]))[0]
+    return b1, b2
+
+
 def search_sentinel2_scenes(
     bbox_wgs84: list[float],
     date_start: str,
     date_end: str,
     max_cloud: float = 20.0,
-    limit: int = 16,
+    limit: int = 24,
 ) -> list[dict[str, Any]]:
     """
     Search real Sentinel-2 L2A scenes on AWS Earth Search STAC API.
@@ -110,6 +166,7 @@ def search_sentinel2_scenes(
         req = ["blue", "green", "red", "nir", "swir16"]
         if not all(k in assets and "href" in assets[k] for k in req):
             continue
+        cov = _bbox_overlap_ratio(bbox_wgs84, feat.get("bbox"))
         scenes.append(
             {
                 "id": feat.get("id", ""),
@@ -120,6 +177,7 @@ def search_sentinel2_scenes(
                 "sun_elevation": round(float(props.get("view:sun_elevation", 0.0)), 2),
                 "mgrs_tile": f"{props.get('mgrs:utm_zone', '')}{props.get('mgrs:latitude_band', '')}{props.get('mgrs:grid_square', '')}",
                 "processing_baseline": props.get("s2:processing_baseline", "04.00"),
+                "aoi_coverage": round(cov, 4),
                 "assets": {k: assets[k]["href"] for k in req},
             }
         )

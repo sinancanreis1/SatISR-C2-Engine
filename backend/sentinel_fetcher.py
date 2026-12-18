@@ -135,6 +135,10 @@ def pick_best_scene_pair(
     return b1, b2
 
 
+def _native_utm_zone(lon: float) -> int:
+    return max(1, min(60, int(((lon + 180.0) // 6.0) + 1)))
+
+
 def search_sentinel2_scenes(
     bbox_wgs84: list[float],
     date_start: str,
@@ -144,25 +148,36 @@ def search_sentinel2_scenes(
 ) -> list[dict[str, Any]]:
     """
     Search real Sentinel-2 L2A scenes on AWS Earth Search STAC API.
-    bbox_wgs84: [min_lon, min_lat, max_lon, max_lat]
+    Filters to the AOI center's native UTM zone first so tilted adjacent-zone tiles
+    never clip the AOI into a narrow strip at UTM zone boundaries (e.g. 30°E in Turkey).
     """
-    payload = {
-        "collections": ["sentinel-2-l2a"],
-        "bbox": bbox_wgs84,
-        "datetime": f"{date_start}T00:00:00Z/{date_end}T23:59:59Z",
-        "query": {"eo:cloud_cover": {"lt": max_cloud}},
-        "limit": limit,
-        "sortby": [{"field": "properties.datetime", "direction": "desc"}],
-    }
-    resp = requests.post(STAC_SEARCH_URL, json=payload, timeout=30)
-    resp.raise_for_status()
-    features = resp.json().get("features", [])
+    center_lon = 0.5 * (bbox_wgs84[0] + bbox_wgs84[2])
+    native_zone = _native_utm_zone(center_lon)
+
+    def _query(with_zone_filter: bool) -> list[dict[str, Any]]:
+        q: dict[str, Any] = {"eo:cloud_cover": {"lt": max_cloud}}
+        if with_zone_filter:
+            q["mgrs:utm_zone"] = {"eq": native_zone}
+        payload = {
+            "collections": ["sentinel-2-l2a"],
+            "bbox": bbox_wgs84,
+            "datetime": f"{date_start}T00:00:00Z/{date_end}T23:59:59Z",
+            "query": q,
+            "limit": limit,
+            "sortby": [{"field": "properties.datetime", "direction": "desc"}],
+        }
+        resp = requests.post(STAC_SEARCH_URL, json=payload, timeout=30)
+        resp.raise_for_status()
+        return resp.json().get("features", [])
+
+    features = _query(with_zone_filter=True)
+    if not features:
+        features = _query(with_zone_filter=False)
 
     scenes: list[dict[str, Any]] = []
     for feat in features:
         props = feat.get("properties", {})
         assets = feat.get("assets", {})
-        # Verify required spectral bands exist
         req = ["blue", "green", "red", "nir", "swir16"]
         if not all(k in assets and "href" in assets[k] for k in req):
             continue
